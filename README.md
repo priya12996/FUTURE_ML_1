@@ -3,7 +3,7 @@
 Forecasting daily sales revenue from historical order data, with a static
 dashboard to explore the results.
 
-**Live demo:** _coming soon — deploy-ready for Vercel (static site, no build step)._
+**Live demo:** 🟢 [futureml1.vercel.app](https://futureml1.vercel.app)
 
 ## Problem
 
