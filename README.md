@@ -109,3 +109,7 @@ Python at deploy time; re-run the script and commit when the data changes.
 ## Author
 
 Priya Bharti — [github.com/priya12996](https://github.com/priya12996)
+
+## Forecast API
+
+`POST /api/forecast` with JSON `{"date":"2020-12-31","lag1":297858,"lag7":128332,"lag14":202869,"roll7":128332,"roll28":202869}` runs the exported ridge coefficients server-side with validation (400/405 JSON errors); the what-if form falls back to the identical JS computation, labelled, if the API is unreachable. Scale note: average daily revenue is about €155,503 (avg order €113,362), so what-if predictions around €155k–€160k are expected — not a units error.

@@ -161,14 +161,48 @@ fetch("data.json")
 
     el("predict-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      const num = (id) => parseFloat(el(id).value) || 0;
-      const value = predict(data.model, data.recent, {
-        date: new Date(el("f-date").value + "T00:00:00"),
-        lag1: num("f-lag1"), lag7: num("f-lag7"), lag14: num("f-lag14"),
-        roll7: num("f-roll7"), roll28: num("f-roll28"),
-      });
-      el("prediction-output").textContent =
-        `Predicted revenue for ${el("f-date").value}: ${eur(value)}`;
+      const out = el("prediction-output");
+      const dateStr = el("f-date").value;
+      const inputs = {
+        lag1: parseFloat(el("f-lag1").value), lag7: parseFloat(el("f-lag7").value),
+        lag14: parseFloat(el("f-lag14").value), roll7: parseFloat(el("f-roll7").value),
+        roll28: parseFloat(el("f-roll28").value),
+      };
+      const bad = Object.entries(inputs).filter(([, v]) => !Number.isFinite(v) || v < 0 || v > 5000000);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || isNaN(new Date(dateStr + "T00:00:00").getTime())) {
+        out.textContent = "⚠️ Please pick a valid forecast date.";
+        return;
+      }
+      if (bad.length) {
+        out.textContent = "⚠️ Revenue inputs must be numbers between €0 and €5,000,000/day " +
+          "(historical average is " + eur(data.avg_daily_revenue) + "/day). Check: " +
+          bad.map(([k]) => k).join(", ") + ".";
+        return;
+      }
+      const context = " For scale: historical average daily revenue is " +
+        eur(data.avg_daily_revenue) + " (avg order " + eur(data.avg_order_value) +
+        ", ~1.4 orders/day), so a six-figure daily prediction is expected.";
+      const local = () => predict(data.model, data.recent,
+        Object.assign({ date: new Date(dateStr + "T00:00:00") }, inputs));
+      out.textContent = "Predicting…";
+      fetch("/api/forecast", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ date: dateStr }, inputs)),
+      })
+        .then((r) => r.json().then((b) => ({ ok: r.ok, body: b })))
+        .then(({ ok, body }) => {
+          if (ok && body.ok) {
+            out.textContent = `Predicted revenue for ${dateStr}: ${eur(body.predicted_revenue_eur)}` +
+              " (via serverless /api/forecast)." + context;
+          } else {
+            throw new Error((body.errors || []).join("; ") || "API error");
+          }
+        })
+        .catch((err) => {
+          out.textContent = `Predicted revenue for ${dateStr}: ${eur(local())}` +
+            " (local JS fallback — API unavailable: " + err.message + ")." + context;
+        });
     });
   })
   .catch((err) => {

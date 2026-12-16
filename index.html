@@ -57,8 +57,12 @@
   <section class="card">
     <h2>Try the model — what-if prediction</h2>
     <p class="note">Runs the exact ridge model exported from
-    <code>sales_forecasting.py</code> (same coefficients) in your browser.
-    Defaults are the most recent observed values.</p>
+    <code>sales_forecasting.py</code> (same coefficients) via the serverless
+    <code>/api/forecast</code> endpoint, with an identical in-browser JS
+    fallback. Defaults are the most recent observed values (lag-7/lag-14
+    approximated by the trailing 7/28-day means). Daily revenue averages
+    about €155,503 in this dataset, so predictions near €155k–€160k are the
+    expected scale.</p>
     <form id="predict-form">
       <label>Forecast date
         <input type="date" id="f-date" required>
