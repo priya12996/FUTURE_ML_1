@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Forecasting Dashboard — FUTURE_ML_1</title>
+<meta name="description" content="Leakage-free daily sales forecasting with a time-based split, honest metrics, and a 30-day forecast. Ridge regression, standard-library Python, static dashboard.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <h1>📈 Sales Forecasting</h1>
+  <p class="subtitle">Daily revenue forecast from 1,000 historical orders — leakage-free features,
+  a time-based train/test split, metrics reported against a naive baseline, and a true
+  next-30-days forecast.</p>
+  <p class="meta" id="meta-line">Loading data…</p>
+</header>
+
+<main>
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <section class="card">
+    <h2>Monthly revenue (actual)</h2>
+    <div id="monthly-chart" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Actual vs predicted — held-out test period (weekly totals)</h2>
+    <p class="note" id="test-note"></p>
+    <div id="test-chart" class="chart"></div>
+    <div class="legend"><span class="swatch actual"></span> Actual
+      <span class="swatch predicted"></span> Predicted</div>
+    <table class="metrics" id="metrics-table"></table>
+    <p class="note">Daily revenue here is ~1.4 large, irregular orders a day, so it is
+    intrinsically hard to forecast: the model does not beat simply predicting the
+    training-period mean. That is reported, not hidden — see the README for why the
+    pipeline is still built this way.</p>
+  </section>
+
+  <section class="card">
+    <h2>Next 30 days forecast</h2>
+    <p class="note" id="forecast-note"></p>
+    <div id="forecast-chart" class="chart"></div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2>Revenue by category</h2>
+      <div id="category-bars"></div>
+    </div>
+    <div class="card">
+      <h2>Revenue by country</h2>
+      <div id="country-bars"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Try the model — what-if prediction</h2>
+    <p class="note">Runs the exact ridge model exported from
+    <code>sales_forecasting.py</code> (same coefficients) in your browser.
+    Defaults are the most recent observed values.</p>
+    <form id="predict-form">
+      <label>Forecast date
+        <input type="date" id="f-date" required>
+      </label>
+      <label>Yesterday's revenue (€)
+        <input type="number" id="f-lag1" min="0" step="any" required>
+      </label>
+      <label>Revenue 7 days ago (€)
+        <input type="number" id="f-lag7" min="0" step="any" required>
+      </label>
+      <label>Revenue 14 days ago (€)
+        <input type="number" id="f-lag14" min="0" step="any" required>
+      </label>
+      <label>Trailing 7-day mean (€/day)
+        <input type="number" id="f-roll7" min="0" step="any" required>
+      </label>
+      <label>Trailing 28-day mean (€/day)
+        <input type="number" id="f-roll28" min="0" step="any" required>
+      </label>
+      <button type="submit">Predict daily revenue</button>
+    </form>
+    <p class="prediction" id="prediction-output" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>Method in brief</h2>
+    <ul class="method">
+      <li>Orders aggregated to a daily revenue series; days with no orders count as €0.</li>
+      <li>Features use the past only: lag 1/7/14 days, trailing 7/28-day means, trend,
+        day-of-week and day-of-year seasonality (sin/cos).</li>
+      <li><code>cost</code> is excluded — at ~83% of order value it is near-leakage of the
+        target and unknown for future orders. Customer/staff names never appear in outputs.</li>
+      <li>Time-based split: train on the first 80% of days, test on the most recent 20%.
+        Regularisation chosen on a validation slice inside the training period.</li>
+      <li>Final model refit on all data; next 30 calendar days forecast recursively.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Built by Priya Bharti · <a href="https://github.com/priya12996/FUTURE_ML_1">github.com/priya12996/FUTURE_ML_1</a>
+  · Model: ridge regression (Python standard library) · Dashboard: static HTML/CSS/JS, no build step</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
