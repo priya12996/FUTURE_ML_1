@@ -99,12 +99,19 @@ function predict(model, recent, inputs) {
 }
 
 /* ---------- render ---------- */
-fetch("data.json")
-  .then((r) => {
-    if (!r.ok) throw new Error("data.json not found");
-    return r.json();
-  })
-  .then((data) => {
+let formWired = false;
+function loadData() {
+  const status = el("data-status"), retry = el("retry-data");
+  status.hidden = true; retry.hidden = true;
+  el("meta-line").textContent = "Loading data…";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  fetch("data.json", { signal: ctrl.signal })
+    .then((r) => {
+      if (!r.ok) throw new Error("data.json HTTP " + r.status);
+      return r.json();
+    })
+    .then((data) => {
     el("meta-line").textContent =
       `${data.orders.toLocaleString()} orders · ${data.date_range.start} to ${data.date_range.end} · ` +
       `${data.days_with_orders} of ${data.days} days had orders`;
@@ -159,6 +166,10 @@ fetch("data.json")
     el("f-roll7").value = Math.round(data.recent.rolling_7d_mean);
     el("f-roll28").value = Math.round(data.recent.rolling_28d_mean);
 
+    const btn = el("predict-btn");
+    btn.disabled = false; btn.textContent = "Predict daily revenue";
+    if (formWired) return;
+    formWired = true;
     el("predict-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const out = el("prediction-output");
@@ -169,7 +180,10 @@ fetch("data.json")
         roll28: parseFloat(el("f-roll28").value),
       };
       const bad = Object.entries(inputs).filter(([, v]) => !Number.isFinite(v) || v < 0 || v > 5000000);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || isNaN(new Date(dateStr + "T00:00:00").getTime())) {
+      const dp = dateStr.split("-").map(Number);
+      const dObj = new Date(dp[0], dp[1] - 1, dp[2]);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
+          dObj.getFullYear() !== dp[0] || dObj.getMonth() !== dp[1] - 1 || dObj.getDate() !== dp[2]) {
         out.textContent = "⚠️ Please pick a valid forecast date.";
         return;
       }
@@ -185,28 +199,48 @@ fetch("data.json")
       const local = () => predict(data.model, data.recent,
         Object.assign({ date: new Date(dateStr + "T00:00:00") }, inputs));
       out.textContent = "Predicting…";
+      const pbtn = el("predict-btn");
+      pbtn.disabled = true; pbtn.setAttribute("aria-busy", "true");
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
       fetch("/api/forecast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.assign({ date: dateStr }, inputs)),
+        signal: ctrl.signal,
       })
-        .then((r) => r.json().then((b) => ({ ok: r.ok, body: b })))
-        .then(({ ok, body }) => {
+        .then((r) => r.json().then((b) => ({ status: r.status, ok: r.ok, body: b })))
+        .then(({ status, ok, body }) => {
           if (ok && body.ok) {
             out.textContent = `Predicted revenue for ${dateStr}: ${eur(body.predicted_revenue_eur)}` +
               " (via serverless /api/forecast)." + context;
+          } else if (status === 400) {
+            // Validation error from the API: show it, never mask it with a
+            // local fallback computed from the same invalid inputs.
+            out.textContent = "⚠️ " + ((body.errors || []).join("; ") || "Invalid inputs.");
           } else {
-            throw new Error((body.errors || []).join("; ") || "API error");
+            throw new Error("API HTTP " + status);
           }
         })
         .catch((err) => {
           out.textContent = `Predicted revenue for ${dateStr}: ${eur(local())}` +
-            " (local JS fallback — API unavailable: " + err.message + ")." + context;
-        });
+            " (local JS fallback — API unavailable: " +
+            (err.name === "AbortError" ? "timed out after 10s" : err.message) + ")." + context;
+        })
+        .finally(() => { clearTimeout(timer); pbtn.disabled = false; pbtn.removeAttribute("aria-busy"); });
     });
-  })
-  .catch((err) => {
-    el("meta-line").textContent =
-      "Could not load data.json — run `python3 sales_forecasting.py` first, then serve this folder.";
-    console.error(err);
-  });
+    })
+    .catch((err) => {
+      el("meta-line").textContent = "Dashboard data load nahi hua.";
+      const status = el("data-status");
+      status.textContent = "⚠️ Could not load data.json (" +
+        (err.name === "AbortError" ? "timed out after 15s" : err.message) +
+        "). Check your connection and retry. Locally: run `python3 sales_forecasting.py`, then serve this folder over HTTP.";
+      status.hidden = false;
+      el("retry-data").hidden = false;
+      console.error(err);
+    })
+    .finally(() => clearTimeout(timer));
+}
+el("retry-data").addEventListener("click", loadData);
+loadData();

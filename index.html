@@ -14,6 +14,8 @@
   a time-based train/test split, metrics reported against a naive baseline, and a true
   next-30-days forecast.</p>
   <p class="meta" id="meta-line">Loading data…</p>
+  <p class="meta" id="data-status" role="alert" hidden></p>
+  <button type="button" id="retry-data" hidden>Retry loading data</button>
 </header>
 
 <main>
@@ -82,7 +84,7 @@
       <label>Trailing 28-day mean (€/day)
         <input type="number" id="f-roll28" min="0" step="any" required>
       </label>
-      <button type="submit">Predict daily revenue</button>
+      <button type="submit" id="predict-btn" disabled>Predict daily revenue (loading data…)</button>
     </form>
     <p class="prediction" id="prediction-output" aria-live="polite"></p>
   </section>
