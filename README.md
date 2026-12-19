@@ -104,6 +104,8 @@ Python at deploy time; re-run the script and commit when the data changes.
 | `forecast_output.csv` | Generated next-30-days forecast (regenerate with the script) |
 | `data.json` | Aggregates, metrics, forecast and model coefficients for the dashboard |
 | `index.html` / `styles.css` / `app.js` | Static dashboard |
+| `forecast-lib.js` | Browser-only "forecast your own CSV" pipeline (JS mirror of the Python model; file never leaves the browser) |
+| `tests/forecast-lib.test.js` | Node tests for the CSV parser + forecaster (`node tests/forecast-lib.test.js`) |
 | `vercel.json` | Static deploy config |
 
 ## Author
@@ -113,3 +115,14 @@ Priya Bharti — [github.com/priya12996](https://github.com/priya12996)
 ## Forecast API
 
 `POST /api/forecast` with JSON `{"date":"2020-12-31","lag1":297858,"lag7":128332,"lag14":202869,"roll7":128332,"roll28":202869}` runs the exported ridge coefficients server-side with validation (400/405 JSON errors); the what-if form falls back to the identical JS computation, labelled, if the API is unreachable. Scale note: average daily revenue is about €155,503 (avg order €113,362), so what-if predictions around €155k–€160k are expected — not a units error.
+
+## Forecast your own CSV
+
+The dashboard can forecast **your own** sales data: upload a CSV with
+`date` and `revenue` columns (order-level rows are summed per day, missing
+days count as 0, at least 90 days of history). The identical leakage-free
+pipeline (past-only features, lambda chosen on a validation slice, time-based
+80/20 split, metrics vs the train-mean baseline, recursive 30-day forecast)
+runs entirely in the browser via `forecast-lib.js` — the file is never sent
+to a server. The forecast can be downloaded as CSV, and a clearly-labelled
+synthetic sample CSV is offered for trying it out.

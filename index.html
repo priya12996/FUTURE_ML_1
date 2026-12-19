@@ -89,6 +89,25 @@
     <p class="prediction" id="prediction-output" aria-live="polite"></p>
   </section>
 
+
+  <section class="card">
+    <h2>Forecast your own sales CSV</h2>
+    <p class="note">Upload a CSV with <code>date</code> and <code>revenue</code>
+    columns (order-level rows are summed per day; at least 90 days of history).
+    The same leakage-free ridge pipeline runs <strong>entirely in your
+    browser</strong> — your file is never uploaded to a server. You get held-out
+    test metrics vs a train-mean baseline, plus a 30-day forecast you can
+    download.</p>
+    <div class="upload-row">
+      <input type="file" id="csv-file" accept=".csv,text/csv" aria-label="Upload sales CSV">
+      <button type="button" id="sample-csv">Download a sample CSV</button>
+      <button type="button" id="download-forecast" disabled>Download forecast CSV</button>
+    </div>
+    <p class="note" id="upload-status" role="status"></p>
+    <div id="upload-result"></div>
+    <div id="upload-chart" class="chart"></div>
+  </section>
+
   <section class="card">
     <h2>Method in brief</h2>
     <ul class="method">
@@ -109,6 +128,7 @@
   · Model: ridge regression (Python standard library) · Dashboard: static HTML/CSS/JS, no build step</p>
 </footer>
 
+<script src="forecast-lib.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -231,7 +231,7 @@ function loadData() {
     });
     })
     .catch((err) => {
-      el("meta-line").textContent = "Dashboard data load nahi hua.";
+      el("meta-line").textContent = "Dashboard data could not be loaded.";
       const status = el("data-status");
       status.textContent = "⚠️ Could not load data.json (" +
         (err.name === "AbortError" ? "timed out after 15s" : err.message) +
@@ -244,3 +244,80 @@ function loadData() {
 }
 el("retry-data").addEventListener("click", loadData);
 loadData();
+
+/* ---------- forecast your own CSV (browser-only, forecast-lib.js) ---------- */
+let lastForecast = null;
+function money(v) {
+  return Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+}
+function downloadText(filename, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+el("sample-csv").addEventListener("click", () => {
+  // Deterministic SAMPLE data (labelled): weekly pattern + slow growth.
+  const rows = ["date,revenue"];
+  const start = new Date(Date.UTC(2025, 0, 1));
+  for (let i = 0; i < 240; i++) {
+    const d = new Date(start.getTime() + i * 86400000);
+    const weekend = [0, 6].includes(d.getUTCDay()) ? 1.6 : 1;
+    const revenue = Math.round((8000 + i * 12) * weekend *
+      (1 + 0.15 * Math.sin(i / 9)));
+    rows.push(d.toISOString().slice(0, 10) + "," + revenue);
+  }
+  downloadText("sample-sales.csv", rows.join("\n") + "\n");
+  el("upload-status").textContent =
+    "Sample CSV downloaded (synthetic sample data) — upload it back to try the forecaster.";
+});
+el("download-forecast").addEventListener("click", () => {
+  if (lastForecast) downloadText("forecast-30d.csv",
+    window.ForecastLib.forecastCsv(lastForecast.forecast));
+});
+el("csv-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  const status = el("upload-status"), result = el("upload-result");
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    status.textContent = "⚠️ File too large (max 5 MB).";
+    return;
+  }
+  status.textContent = "Reading " + file.name + " locally…";
+  file.text().then((text) => {
+    const parsed = window.ForecastLib.parseSalesCsv(text);
+    const r = window.ForecastLib.forecastSeries(parsed.dates, parsed.series, 30);
+    lastForecast = r;
+    el("download-forecast").disabled = false;
+    status.textContent = "";
+    const beats = r.model.mae < r.baseline.mae;
+    result.innerHTML =
+      `<p class="note">${parsed.rowsUsed} rows used` +
+      (parsed.rowsSkipped ? `, ${parsed.rowsSkipped} skipped (unreadable date/value)` : "") +
+      ` · ${r.days} days (${r.start} to ${r.end}) · average ${money(r.meanDaily)}/day · ` +
+      `columns: <code>${parsed.dateColumn}</code> + <code>${parsed.valueColumn}</code></p>` +
+      `<table class="metrics"><tr><th>Held-out test (${r.testStart} to ${r.testEnd})</th>` +
+      `<th>MAE</th><th>RMSE</th><th>R²</th></tr>` +
+      `<tr><td>Ridge model (λ=${r.chosenLambda})</td><td>${money(r.model.mae)}</td>` +
+      `<td>${money(r.model.rmse)}</td><td>${r.model.r2.toFixed(3)}</td></tr>` +
+      `<tr><td>Baseline (train mean)</td><td>${money(r.baseline.mae)}</td>` +
+      `<td>${money(r.baseline.rmse)}</td><td>${r.baseline.r2.toFixed(3)}</td></tr></table>` +
+      `<p class="prediction">Next 30 days forecast total: ${money(r.forecastTotal)} ` +
+      `(avg ${money(r.forecastTotal / r.forecast.length)}/day, ` +
+      `${r.forecast[0].date} to ${r.forecast[r.forecast.length - 1].date}). ` +
+      (beats ? "The model beat the train-mean baseline on held-out days."
+             : "⚠️ The model did NOT beat the train-mean baseline on held-out days — treat this forecast with caution.") +
+      `</p>`;
+    lineChart(el("upload-chart"),
+      r.forecast.map((p) => p.date.slice(5)),
+      [{ name: "forecast", color: "#f472b6",
+         values: r.forecast.map((p) => p.predicted) }]);
+  }).catch((err) => {
+    lastForecast = null;
+    el("download-forecast").disabled = true;
+    result.innerHTML = "";
+    el("upload-chart").innerHTML = "";
+    status.textContent = "⚠️ " + err.message;
+  });
+});

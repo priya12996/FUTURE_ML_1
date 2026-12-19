@@ -65,3 +65,11 @@ form#predict-form button {
 code { color: var(--accent); }
 footer { text-align: center; color: var(--muted); padding: 1.5rem 1rem 2.5rem; font-size: .9rem; }
 footer a { color: var(--accent); }
+
+.upload-row { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.6rem 0; }
+.upload-row button, .upload-row input[type="file"] {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: .5rem .8rem; font: inherit; font-size: .9rem;
+}
+.upload-row button { cursor: pointer; }
+.upload-row button:disabled { opacity: .45; cursor: not-allowed; }
